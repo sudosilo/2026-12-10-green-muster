@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #menuBtn{font-size:22px;line-height:1;padding:6px 11px}
 .ttl{font-weight:700;font-size:16px}
 #status{font-size:12.5px;color:var(--ink)}
-#hint{position:fixed;left:8px;right:8px;bottom:70px;z-index:6;background:#fff6d8;border:1px solid #eedc9a;border-radius:10px;padding:8px 10px;font-size:14px;display:none;align-items:center;gap:8px;flex-wrap:wrap}
+#hint{position:fixed;left:8px;right:8px;bottom:70px;z-index:11;background:#fff6d8;border:1px solid #eedc9a;border-radius:10px;padding:8px 10px;font-size:14px;display:none;align-items:center;gap:8px;flex-wrap:wrap}
 button{font:inherit;font-size:14px;padding:7px 11px;border:1px solid var(--line);background:#fff;border-radius:8px;color:var(--ink)}
 button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
 button.small{padding:4px 8px;font-size:13px}
@@ -221,7 +221,7 @@ function cleanRule(r, names) {
 function clampInt(v, lo, hi, d) { v = Math.round(Number(v)); if (!isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); }
 
 function sanitizePlan(raw, side, h) {
-  var src = (raw && Array.isArray(raw.groups)) ? raw.groups.slice(0, 10) : [];
+  var src = (raw && Array.isArray(raw.groups)) ? raw.groups.slice(0, 30) : [];
   var used = {}, groups = [];
   src.forEach(function (g, i) {
     var o = {};
@@ -385,7 +385,8 @@ function tick(sim) {
   sim.turn++;
   sim.fieldCache = {};
   var G = sim.groups;
-  G.forEach(function (g) { g.loss = 0; g.shock = 0; g.moved = false; g.meleeNow = false; });
+  sim.fx = []; // GREEN PHONE EDIT: per-turn effects for the battle animation
+  G.forEach(function (g) { g.loss = 0; g.shock = 0; g.moved = false; g.meleeNow = false; g.px = g.x; g.py = g.y; });
 
   // 1. orders
   G.forEach(function (g) {
@@ -462,7 +463,7 @@ function tick(sim) {
       var d = cheb(g, e);
       if (d > 8) return;
       var r = d20(sim), tot = r + skillMod(sim, e) + (e.type === "skirm" ? 2 : 0) - Math.floor(d / 2);
-      if (tot >= dc) { log(sim, (e.side === "A" ? "Red " : "Blue ") + e.name + " spot roll d20=" + r + " total " + tot + " vs " + dc + ": spotted " + g.name); g.hidden = false; }
+      if (tot >= dc) { log(sim, (e.side === "A" ? "Red " : "Blue ") + e.name + " spot roll d20=" + r + " total " + tot + " vs " + dc + ": spotted " + g.name); g.hidden = false; sim.fx.push({ k: "spot", x: g.x, y: g.y }); }
     });
   });
 
@@ -479,6 +480,7 @@ function tick(sim) {
     var cas = Math.round(g.count * u.fire * p * (d > u.range / 2 ? 0.6 : 1));
     t.loss += cas;
     if (g.hidden) { reveal(sim, g, "ambush volley"); t.shock += 15; }
+    sim.fx.push({ k: "shot", x1: g.x, y1: g.y, x2: t.x, y2: t.y, side: g.side, n: cas });
     log(sim, side(g) + g.name + " volley at " + t.name + " d20=" + r + (hi ? " +high ground" : "") + ": " + cas + " down");
   });
 
@@ -503,6 +505,7 @@ function tick(sim) {
       if (x.mode === "charge" && x.chargeReady) { y.shock += ux.charge * 2; log(sim, side(x) + x.name + " CHARGES " + y.name + " d20=" + r + ": " + cas + " down"); }
       else log(sim, side(x) + x.name + " strikes " + y.name + " d20=" + r + ": " + cas + " down");
       x.meleeNow = true;
+      sim.fx.push({ k: "hit", x: y.x, y: y.y, side: x.side, n: cas, cx: (x.x + y.x) / 2, cy: (x.y + y.y) / 2 });
     });
   }); });
   G.forEach(function (g) { if (g.meleeNow && g.mode === "charge" && g.chargeReady) { g.chargeReady = false; g.mode = "attack"; } });
@@ -578,7 +581,7 @@ function buildPrompt(s, h, guidance) {
     "",
     "COMMANDER'S GUIDANCE FROM YOUR HUMAN: " + (guidance && guidance.trim() ? guidance.trim() : "(none, use your own judgment)"),
     "",
-    "Reply with JSON exactly in this shape, max 10 groups, stay within budget:",
+    "Reply with JSON exactly in this shape, max 30 groups (splitting an army into many small squads is allowed), stay within budget:",
     "{\"reasoning\":\"two or three sentences\",\"groups\":[{\"name\":\"Shield Wall\",\"type\":\"spear\",\"skill\":\"trained\",\"count\":120,\"x\":20,\"y\":11,\"stance\":\"hold\",\"waypoint\":[x,y] or null,\"fallback\":[x,y] or null,\"rules\":[{\"if\":{\"type\":\"strengthBelow\",\"n\":50},\"then\":{\"type\":\"fallback\"}}]}]}"
   ].join("\n");
   return { system: system, user: user };
@@ -614,7 +617,7 @@ if (typeof document !== "undefined") (function () {
     ai: store("ai") || { A: { provider: "xai", base: PROVIDERS.xai.base, model: PROVIDERS.xai.model, key: "", guidance: "" }, B: { provider: "anthropic", base: PROVIDERS.anthropic.base, model: PROVIDERS.anthropic.model, key: "", guidance: "" } },
     plans: store("plans") || { A: deep(BUILTIN.A), B: deep(BUILTIN.B) },
     reasoning: { A: "", B: "" },
-    sel: null, tapMode: null, sim: null, timer: null, busy: { A: false, B: false }, batching: false
+    sel: null, tapMode: null, sim: null, timer: null, tickAt: 0, interval: 140, busy: { A: false, B: false }, batching: false
   };
   currentH = function (s) { return S.h[s]; };
   function save() { store("ctrl", S.ctrl); store("h", S.h); store("ai", S.ai); store("plans", S.plans); }
@@ -677,28 +680,39 @@ if (typeof document !== "undefined") (function () {
     }
     if (z >= 14) { cx.strokeStyle = "rgba(0,0,0,0.05)"; cx.lineWidth = 1; cx.beginPath(); for (var gx = x0; gx <= x1 + 1; gx++) { cx.moveTo(sx(gx), sy(y0)); cx.lineTo(sx(gx), sy(y1 + 1)); } for (var gy = y0; gy <= y1 + 1; gy++) { cx.moveTo(sx(x0), sy(gy)); cx.lineTo(sx(x1 + 1), sy(gy)); } cx.stroke(); }
 
-    var list = groupsToDraw(), stack = {};
+    // GREEN PHONE EDIT: unit tokens with icons, strength bars, moving animation and combat effects
+    var list = groupsToDraw(), stack = {}, t = animT();
     list.forEach(function (g) {
-      var k = g.x + "," + g.y, n = stack[k] = (stack[k] || 0) + 1, off = (n - 1) * z * 0.25;
-      var px = sx(g.x) + z / 2 + off, py = sy(g.y) + z / 2 - off;
-      if (px < -z || py < -z || px > vw + z || py > vh + z) return;
-      var r = Math.max(4.5, z * (0.34 + 0.3 * Math.min(1, g.count / 250)));
-      cx.globalAlpha = g.hidden ? 0.42 : 1;
-      cx.fillStyle = g.state === "routed" ? "#9a9a9a" : (g.side === "A" ? "#c0392b" : "#2c6fbb");
-      cx.beginPath();
-      if (g.type === "chariot") { cx.moveTo(px, py - r); cx.lineTo(px + r, py + r * 0.8); cx.lineTo(px - r, py + r * 0.8); cx.closePath(); }
-      else if (g.type === "archer" || g.type === "skirm") cx.arc(px, py, r, 0, 7);
-      else cx.rect(px - r, py - r, r * 2, r * 2);
-      cx.fill();
-      if (g.hidden) { cx.setLineDash([3, 3]); cx.strokeStyle = "#222"; cx.lineWidth = 1.5; cx.stroke(); cx.setLineDash([]); }
-      if (g.type === "skirm") { cx.strokeStyle = "#fff"; cx.lineWidth = 1; cx.beginPath(); cx.arc(px, py, r * 0.55, 0, 7); cx.stroke(); }
+      var gx = g.x, gy = g.y;
+      if (S.sim && g.px !== undefined) { gx = g.px + (g.x - g.px) * t; gy = g.py + (g.y - g.py) * t; }
+      var k = g.x + "," + g.y, n = stack[k] = (stack[k] || 0) + 1, off = (n - 1) * z * 0.22;
+      var px = sx(gx) + z / 2 + off, py = sy(gy) + z / 2 - off;
+      if (px < -z * 2 || py < -z * 2 || px > vw + z * 2 || py > vh + z * 2) return;
+      var r = Math.max(7, z * (0.4 + 0.12 * Math.min(1, g.count / 200)));
       var isSel = S.sel && !S.sim && S.sel.side === g.side && S.sel.idx === g.idx;
-      if (isSel) { cx.strokeStyle = "#d4a017"; cx.lineWidth = 3; cx.beginPath(); cx.arc(px, py, r + 4, 0, 7); cx.stroke(); }
-      cx.globalAlpha = 1;
-      cx.fillStyle = "#fff"; cx.font = "bold " + Math.max(8, z * 0.42) + "px system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle";
-      if (z >= 11) cx.fillText(String(g.count), px, py + 1);
-      if (z >= 20 || isSel) { cx.font = Math.max(10, z * 0.4) + "px system-ui"; cx.fillStyle = "rgba(43,42,38,0.85)"; cx.fillText(g.name, px, py + r + Math.max(8, z * 0.35)); }
+      drawToken(g, px, py, r, isSel);
     });
+    if (S.sim && S.sim.fx) S.sim.fx.forEach(function (f) {
+      var a = Math.max(0, 1 - t);
+      if (f.k === "shot") {
+        var x1 = sx(f.x1) + z / 2, y1 = sy(f.y1) + z / 2, x2 = sx(f.x2) + z / 2, y2 = sy(f.y2) + z / 2;
+        var p = Math.min(1, t * 1.6), hx = x1 + (x2 - x1) * p, hy = y1 + (y2 - y1) * p, ang = Math.atan2(y2 - y1, x2 - x1), L = Math.max(6, z * 0.6);
+        if (p < 1) {
+          cx.strokeStyle = f.side === "A" ? "rgba(140,30,20,0.9)" : "rgba(20,60,120,0.9)"; cx.lineWidth = Math.max(1.2, z * 0.07);
+          cx.beginPath(); cx.moveTo(hx - Math.cos(ang) * L, hy - Math.sin(ang) * L); cx.lineTo(hx, hy); cx.stroke();
+          cx.beginPath(); cx.moveTo(hx, hy); cx.lineTo(hx - Math.cos(ang - 0.45) * L * 0.35, hy - Math.sin(ang - 0.45) * L * 0.35); cx.moveTo(hx, hy); cx.lineTo(hx - Math.cos(ang + 0.45) * L * 0.35, hy - Math.sin(ang + 0.45) * L * 0.35); cx.stroke();
+        } else if (f.n > 0) floatNum(x2, y2, f.n, (t - 0.62) / 0.38);
+      } else if (f.k === "hit") {
+        var mx = sx(f.cx) + z / 2, my = sy(f.cy) + z / 2, R = z * (0.35 + 0.35 * t);
+        cx.globalAlpha = a; cx.strokeStyle = "#f2a516"; cx.lineWidth = Math.max(1.5, z * 0.08); cx.beginPath();
+        for (var i = 0; i < 8; i++) { var an = i * Math.PI / 4 + 0.3; cx.moveTo(mx + Math.cos(an) * R * 0.4, my + Math.sin(an) * R * 0.4); cx.lineTo(mx + Math.cos(an) * R, my + Math.sin(an) * R); }
+        cx.stroke(); cx.globalAlpha = 1;
+        if (f.n > 0) floatNum(sx(f.x) + z / 2, sy(f.y) + z / 2, f.n, t);
+      } else if (f.k === "spot") {
+        cx.globalAlpha = a; cx.strokeStyle = "#d4a017"; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(sx(f.x) + z / 2, sy(f.y) + z / 2, z * (0.5 + t * 1.2), 0, 7); cx.stroke(); cx.globalAlpha = 1;
+      }
+    });
+    if (S.timer) draw();
     if (S.sel && !S.sim) {
       var sg = S.plans[S.sel.side].groups[S.sel.idx];
       if (sg) [["W", sg.waypoint, "#d4a017"], ["F", sg.fallback, "#666"]].forEach(function (m) {
@@ -721,6 +735,64 @@ if (typeof document !== "undefined") (function () {
     cx.strokeStyle = "#2b2a26"; cx.lineWidth = 1.5; cx.strokeRect(MINI.x + rx0 * ms, MINI.y + ry0 * ms, (rx1 - rx0) * ms, (ry1 - ry0) * ms);
     cx.strokeStyle = "#ddd6c4"; cx.lineWidth = 1; cx.strokeRect(MINI.x - 3, MINI.y - 3, MINI.w + 6, MINI.h + 6);
   }
+
+  // GREEN PHONE EDIT: token art
+  function animT() { if (!S.sim || !S.tickAt) return 1; return Math.max(0, Math.min(1, (performance.now() - S.tickAt) / Math.max(60, S.interval * 0.85))); }
+  function floatNum(x, y, n, t) {
+    if (t <= 0 || t > 1) return;
+    cx.globalAlpha = 1 - t; cx.font = "bold " + Math.max(11, cam.z * 0.5) + "px system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle";
+    cx.lineWidth = 3; cx.strokeStyle = "#fff"; cx.strokeText("-" + n, x, y - cam.z * (0.5 + t * 0.8)); cx.fillStyle = "#b3261e"; cx.fillText("-" + n, x, y - cam.z * (0.5 + t * 0.8)); cx.globalAlpha = 1;
+  }
+  function icon(type, x, y, s) {
+    cx.beginPath();
+    if (type === "spear") {
+      cx.moveTo(x - 0.5 * s, y - 0.5 * s); cx.lineTo(x + 0.5 * s, y - 0.5 * s); cx.lineTo(x + 0.5 * s, y + 0.05 * s);
+      cx.quadraticCurveTo(x + 0.5 * s, y + 0.55 * s, x, y + 0.8 * s); cx.quadraticCurveTo(x - 0.5 * s, y + 0.55 * s, x - 0.5 * s, y + 0.05 * s); cx.closePath();
+      cx.moveTo(x - 0.85 * s, y + 0.85 * s); cx.lineTo(x + 0.8 * s, y - 0.8 * s);
+      cx.stroke(); cx.beginPath(); cx.moveTo(x + 0.95 * s, y - 0.95 * s); cx.lineTo(x + 0.55 * s, y - 0.8 * s); cx.lineTo(x + 0.8 * s, y - 0.55 * s); cx.closePath(); cx.fill();
+    } else if (type === "archer") {
+      cx.arc(x - 0.45 * s, y, 0.9 * s, -1.05, 1.05);
+      cx.moveTo(x - 0.45 * s + Math.cos(-1.05) * 0.9 * s, y + Math.sin(-1.05) * 0.9 * s); cx.lineTo(x - 0.45 * s + Math.cos(1.05) * 0.9 * s, y + Math.sin(1.05) * 0.9 * s);
+      cx.moveTo(x - 0.1 * s, y); cx.lineTo(x + 0.85 * s, y); cx.stroke();
+      cx.beginPath(); cx.moveTo(x + 0.95 * s, y); cx.lineTo(x + 0.6 * s, y - 0.25 * s); cx.lineTo(x + 0.6 * s, y + 0.25 * s); cx.closePath(); cx.fill();
+    } else if (type === "skirm") {
+      cx.moveTo(x - 0.75 * s, y + 0.75 * s); cx.lineTo(x + 0.7 * s, y - 0.7 * s); cx.moveTo(x + 0.75 * s, y + 0.75 * s); cx.lineTo(x - 0.7 * s, y - 0.7 * s); cx.stroke();
+      [[1, -1], [-1, -1]].forEach(function (d) { cx.beginPath(); cx.moveTo(x + d[0] * 0.95 * s, y + d[1] * 0.95 * s); cx.lineTo(x + d[0] * 0.55 * s, y + d[1] * 0.8 * s); cx.lineTo(x + d[0] * 0.8 * s, y + d[1] * 0.55 * s); cx.closePath(); cx.fill(); });
+    } else {
+      cx.arc(x, y, 0.7 * s, 0, 7);
+      for (var i = 0; i < 6; i++) { var a = i * Math.PI / 3; cx.moveTo(x, y); cx.lineTo(x + Math.cos(a) * 0.7 * s, y + Math.sin(a) * 0.7 * s); }
+      cx.stroke(); cx.beginPath(); cx.arc(x, y, 0.16 * s, 0, 7); cx.fill();
+    }
+  }
+  function drawToken(g, px, py, r, sel) {
+    var col = g.state === "routed" ? ["#c9c9c9", "#7d7d7d"] : g.side === "A" ? ["#f08a78", "#9e2416"] : ["#79b0ec", "#1c4f8f"];
+    cx.save();
+    cx.globalAlpha = g.hidden ? 0.55 : 1;
+    cx.fillStyle = "rgba(40,30,20,0.28)"; cx.beginPath(); cx.ellipse(px + r * 0.12, py + r * 0.92, r * 0.95, r * 0.34, 0, 0, 7); cx.fill();
+    var gr = cx.createRadialGradient(px - r * 0.4, py - r * 0.45, r * 0.1, px, py, r * 1.05); gr.addColorStop(0, col[0]); gr.addColorStop(1, col[1]);
+    cx.fillStyle = gr; cx.beginPath(); cx.arc(px, py, r, 0, 7); cx.fill();
+    cx.lineWidth = Math.max(1.5, r * 0.14); cx.strokeStyle = sel ? "#d4a017" : "#fffdf7";
+    if (g.hidden) cx.setLineDash([r * 0.35, r * 0.25]);
+    cx.stroke(); cx.setLineDash([]);
+    if (sel) { cx.strokeStyle = "rgba(212,160,23,0.55)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(px, py, r + 5, 0, 7); cx.stroke(); }
+    cx.strokeStyle = "#fff"; cx.fillStyle = "#fff"; cx.lineWidth = Math.max(1.1, r * 0.11); cx.lineCap = "round"; cx.lineJoin = "round";
+    icon(g.type, px, py, r * 0.55);
+    cx.globalAlpha = 1;
+    if (S.sim && g.start) {
+      var bw = r * 2, bh = Math.max(2.5, r * 0.18), by = py - r - bh - 3, f = g.count / g.start;
+      cx.fillStyle = "rgba(0,0,0,0.3)"; cx.fillRect(px - bw / 2, by, bw, bh);
+      cx.fillStyle = f > 0.6 ? "#4caf50" : f > 0.3 ? "#e0a020" : "#d0392b"; cx.fillRect(px - bw / 2, by, bw * f, bh);
+    }
+    if (cam.z >= 10) {
+      var txt = String(g.count); cx.font = "bold " + Math.max(9, r * 0.62) + "px system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle";
+      var tw = cx.measureText(txt).width + 8, th = Math.max(12, r * 0.8), ty = py + r * 0.95;
+      cx.fillStyle = "rgba(43,42,38,0.88)"; roundRect(px - tw / 2, ty - th / 2, tw, th, th / 2); cx.fill();
+      cx.fillStyle = "#fff"; cx.fillText(txt, px, ty + 0.5);
+      if (cam.z >= 34 || sel) { cx.font = Math.max(10, r * 0.55) + "px system-ui"; cx.lineWidth = 3; cx.strokeStyle = "rgba(255,253,247,0.9)"; cx.strokeText(g.name, px, ty + th); cx.fillStyle = "#2b2a26"; cx.fillText(g.name, px, ty + th); }
+    }
+    cx.restore();
+  }
+  function roundRect(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
 
   // ----- touch: pan, pinch, tap -----
   var ptrs = new Map(), pan = null, pinch = null;
@@ -838,7 +910,8 @@ if (typeof document !== "undefined") (function () {
         '<select data-g="skill">' + opt(Object.keys(SKILLS), g.skill, Object.keys(SKILLS).map(function (k) { return SKILLS[k].n; })) + "</select>" +
         '<input type="number" data-g="count" min="5" max="400" value="' + g.count + '"><span class="muted">' + groupCost(g) + " pts</span></div>" +
         '<div class="row"><label>Start</label><select data-g="stance">' + opt(STANCES, g.stance) + "</select>" +
-        '<button class="small" data-a="show">Show</button><button class="small" data-a="place">Place ' + g.x + "," + g.y + '</button><button class="small" data-a="wp">Waypoint ' + pt(g.waypoint) + '</button><button class="small" data-a="fb">Fallback ' + pt(g.fallback) + '</button><button class="small" data-a="del">Remove</button></div>';
+        '<button class="small" data-a="show">Show</button><button class="small" data-a="place">Place ' + g.x + "," + g.y + '</button><button class="small" data-a="wp">Waypoint ' + pt(g.waypoint) + '</button><button class="small" data-a="fb">Fallback ' + pt(g.fallback) + '</button><button class="small" data-a="del">Remove</button></div>' +
+        '<div class="row"><label>Split into</label><select class="splitN">' + opt([2, 3, 4, 5, 6, 8, 10], 5) + '</select><select class="splitF">' + opt(["line", "column", "block", "scatter"], "line", ["line facing enemy", "column", "block", "scattered"]) + '</select><button class="small" data-a="split">Split</button></div>';
       (g.rules || []).forEach(function (r, ri) {
         var c = r.if, a = r.then;
         html += '<div class="rule" data-r="' + ri + '">If <select data-c="type">' + opt(CONDS, c.type, ["enemy within", "strength below %", "signal heard", "turn reached", "friendly group is", "this group spotted"]) + "</select>";
@@ -866,6 +939,7 @@ if (typeof document !== "undefined") (function () {
       else ai[f] = el.value;
       save(); renderSide(); showBest(); draw(); return;
     }
+    if (el.classList.contains("splitN") || el.classList.contains("splitF")) return; // GREEN PHONE EDIT: keep split choices from resetting
     var gi = el.closest(".grp"); if (!gi) return;
     var g = plan.groups[Number(gi.dataset.i)];
     S.sel = { side: s, idx: Number(gi.dataset.i) };
@@ -893,7 +967,7 @@ if (typeof document !== "undefined") (function () {
     if (a === "loadBuiltin") S.plans[s] = deep(BUILTIN[s]);
     if (a === "clear") { plan.groups = []; S.sel = null; }
     if (a === "add") {
-      if (plan.groups.length >= 10) return;
+      if (plan.groups.length >= 30) return;
       var p = s === "A" ? [4, 23] : [55, 23];
       plan.groups.push({ name: "Group " + (plan.groups.length + 1), type: "spear", skill: "trained", count: 50, x: p[0], y: p[1], stance: s === "A" ? "advance" : "hold", waypoint: null, fallback: null, rules: [] });
       S.sel = { side: s, idx: plan.groups.length - 1 };
@@ -904,9 +978,48 @@ if (typeof document !== "undefined") (function () {
     if (a === "show") { closeMenu(); if (S.sim) resetSim(); centerOn(g.x, g.y); showSelHint(); draw(); return; }
     if (a === "place" || a === "wp" || a === "fb") { startTap(a); return; }
     if (a === "gen") { generate(s); return; }
+    if (a === "split") { splitGroup(s, i, Number(gi.querySelector(".splitN").value), gi.querySelector(".splitF").value); return; }
     save(); renderSide(); draw();
   });
   document.querySelectorAll(".tab").forEach(function (b) { b.addEventListener("click", function () { S.tab = b.dataset.tab; S.sel = null; hint(""); renderTabs(); renderSide(); draw(); }); });
+
+  // ----- splitting a group into squads -----
+  function splitGroup(s, i, n, form) {
+    var plan = S.plans[s], g = plan.groups[i];
+    n = Math.min(n, Math.floor(g.count / 5), 30 - plan.groups.length + 1);
+    if (n < 2) { hint("Not enough soldiers or group slots to split " + g.name + ".", [["OK", function () { hint(""); }]]); return; }
+    var offs = [], k, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols), back = s === "A" ? -1 : 1;
+    for (k = 0; k < n; k++) {
+      if (form === "line") offs.push([0, k - Math.floor((n - 1) / 2)]);
+      else if (form === "column") offs.push([k * back, 0]);
+      else if (form === "block") offs.push([k % cols - Math.floor((cols - 1) / 2), Math.floor(k / cols) - Math.floor((rows - 1) / 2)]);
+      else offs.push([(k % cols - Math.floor((cols - 1) / 2)) * 2, (Math.floor(k / cols) - Math.floor((rows - 1) / 2)) * 2]);
+    }
+    var used = {};
+    plan.groups.forEach(function (o, j) { if (j !== i) used[o.x + "," + o.y] = 1; });
+    function freeTile(x, y) {
+      for (var rad = 0; rad < 12; rad++) for (var dy = -rad; dy <= rad; dy++) for (var dx = -rad; dx <= rad; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+        var tx = x + dx, ty = y + dy;
+        if (inZone(s, tx, ty) && !used[tx + "," + ty]) return [tx, ty];
+      }
+      return [g.x, g.y];
+    }
+    var stem = g.name.slice(0, 20), names = {}, base = Math.floor(g.count / n), rem = g.count % n, out = [];
+    plan.groups.forEach(function (o) { names[o.name] = 1; });
+    for (k = 0; k < n; k++) {
+      var nm = stem + " " + (k + 1); while (names[nm] && nm !== g.name) nm += "+"; names[nm] = 1;
+      var p = freeTile(g.x + offs[k][0], g.y + offs[k][1]); used[p[0] + "," + p[1]] = 1;
+      var c = deep(g); c.name = nm; c.count = base + (k < rem ? 1 : 0); c.x = p[0]; c.y = p[1];
+      c.rules.forEach(function (r) { if (r.if.group === g.name) r.if.group = nm; });
+      out.push(c);
+    }
+    plan.groups.forEach(function (o, j) { if (j !== i) (o.rules || []).forEach(function (r) { if (r.if.group === g.name) r.if.group = out[0].name; }); });
+    plan.groups.splice.apply(plan.groups, [i, 1].concat(out));
+    S.sel = { side: s, idx: i }; save(); renderSide(); draw();
+    closeMenu(); centerOn(g.x, g.y); draw();
+    hint(g.name + " split into " + n + " squads of about " + base + ". Tap any squad, then Move to adjust it.", [["Back to menu", function () { hint(""); openMenu(); scrollToSel(); }], ["OK", function () { hint(""); }]]);
+  }
 
   // ----- AI -----
   async function callEngine(ai, prompt) {
@@ -946,7 +1059,7 @@ if (typeof document !== "undefined") (function () {
   function stop() { if (S.timer) clearInterval(S.timer); S.timer = null; }
   function step() {
     if (!S.sim) startSim();
-    tick(S.sim); renderLog(); draw(); showStatus();
+    tick(S.sim); S.tickAt = performance.now(); renderLog(); draw(); showStatus();
     if (S.sim.winner) { stop(); record(); }
   }
   function alive(side) { return S.sim.groups.filter(function (g) { return g.side === side && g.state !== "dead" && g.state !== "fled"; }).reduce(function (a, g) { return a + g.count; }, 0); }
@@ -973,9 +1086,9 @@ if (typeof document !== "undefined") (function () {
     closeMenu();
     if (S.sim && S.sim.winner) startSim();
     if (!S.sim) startSim();
-    stop(); S.timer = setInterval(step, Number($("speed").value));
+    stop(); S.interval = Number($("speed").value); S.timer = setInterval(step, S.interval); draw();
   });
-  $("speed").addEventListener("change", function () { if (S.timer) { stop(); S.timer = setInterval(step, Number($("speed").value)); } });
+  $("speed").addEventListener("change", function () { S.interval = Number($("speed").value); if (S.timer) { stop(); S.timer = setInterval(step, S.interval); } });
   $("bPause").addEventListener("click", stop);
   $("bStep").addEventListener("click", function () { stop(); if (S.sim && S.sim.winner) return; step(); });
   $("bReset").addEventListener("click", function () { resetSim(); renderSide(); });
