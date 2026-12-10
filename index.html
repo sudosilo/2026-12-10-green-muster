@@ -2,18 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Muster: The Narrow Pass</title>
-<!-- GREEN PHONE EDIT: Muster v1, Bronze Age tactics sim with trigger orders, d20 rolls and AI commanders -->
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Muster</title>
+<!-- GREEN PHONE EDIT: Muster v2, 80x48 open map with pan and pinch zoom, controls in a slide-out menu -->
 <style>
 :root{--bg:#f7f4ec;--panel:#fffdf7;--ink:#2b2a26;--muted:#77736a;--line:#ddd6c4;--red:#c0392b;--blue:#2c6fbb;--gold:#d4a017}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-#wrap{max-width:900px;margin:0 auto;padding:10px 10px 60px}
-h1{margin:0;font-size:21px}
-.sub{color:var(--muted);font-size:13px;margin-bottom:6px}
-canvas{width:100%;display:block;border:1px solid var(--line);border-radius:8px;background:#eee;touch-action:manipulation}
-.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#cv{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none;background:#e9e4cf}
+.bar{position:fixed;left:8px;right:8px;display:flex;gap:6px;align-items:center;background:rgba(255,253,247,0.94);border:1px solid var(--line);border-radius:12px;padding:6px 8px;box-shadow:0 2px 8px rgba(0,0,0,0.08);z-index:5}
+#top{top:8px}
+#bottom{bottom:10px;justify-content:space-between;flex-wrap:wrap}
+#menuBtn{font-size:22px;line-height:1;padding:6px 11px}
+.ttl{font-weight:700;font-size:16px}
+#status{font-size:12.5px;color:var(--ink)}
+#hint{position:fixed;left:8px;right:8px;bottom:70px;z-index:6;background:#fff6d8;border:1px solid #eedc9a;border-radius:10px;padding:8px 10px;font-size:14px;display:none;align-items:center;gap:8px;flex-wrap:wrap}
 button{font:inherit;font-size:14px;padding:7px 11px;border:1px solid var(--line);background:#fff;border-radius:8px;color:var(--ink)}
 button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
 button.small{padding:4px 8px;font-size:13px}
@@ -21,7 +24,13 @@ select,input,textarea{font:inherit;font-size:14px;padding:5px 7px;border:1px sol
 input[type=number]{width:68px}
 input.name{width:130px}
 textarea{width:100%;min-height:64px}
+#scrim{position:fixed;inset:0;background:rgba(40,36,28,0.25);z-index:9;display:none}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:min(94vw,480px);background:var(--bg);z-index:10;transform:translateX(-102%);transition:transform .22s ease;overflow-y:auto;padding:10px 10px 80px;border-right:1px solid var(--line);box-shadow:4px 0 14px rgba(0,0,0,0.12)}
+body.open #drawer{transform:none}
+body.open #scrim{display:block}
+.dhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
 .tabs{display:flex;gap:6px;margin-top:10px}
 .tab{flex:1;font-weight:600}
 .tab.on.A{background:var(--red);color:#fff;border-color:var(--red)}
@@ -29,51 +38,70 @@ textarea{width:100%;min-height:64px}
 .grp{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;background:#fff}
 .grp.sel{border-color:var(--gold);box-shadow:0 0 0 2px #f3e2a6}
 .rule{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:4px 0;padding:5px;background:#faf8f1;border-radius:6px;font-size:13px}
-#log{height:230px;overflow:auto;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;white-space:pre-wrap}
+#log{height:260px;overflow:auto;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;white-space:pre-wrap}
 .status{font-size:14px;margin:6px 0}
 .muted{color:var(--muted);font-size:12px}
-.hint{background:#fff6d8;border:1px solid #eedc9a;padding:6px 8px;border-radius:6px;font-size:13px;margin:6px 0}
 .reason{background:#f3f7fc;border:1px solid #cddcef;padding:6px 8px;border-radius:6px;font-size:13px;margin:6px 0;white-space:pre-wrap}
 .redt{color:var(--red);font-weight:600}.bluet{color:var(--blue);font-weight:600}
 label{font-size:13px;color:var(--muted)}
+h3{margin:4px 0;font-size:15px}
 </style>
 </head>
 <body>
-<div id="wrap">
-<h1>Muster</h1>
-<div class="sub">Bronze Age: The Narrow Pass. Red must push 35% of its army out the right edge. Blue must stop it.</div>
 <canvas id="cv"></canvas>
-<div id="tapHint" class="hint" style="display:none"></div>
-<div class="row">
-  <button class="primary" id="bRun">Run battle</button>
-  <button id="bPause">Pause</button>
-  <button id="bStep">Step</button>
-  <button id="bReset">Reset</button>
-  <select id="speed"><option value="400">Slow</option><option value="160" selected>Normal</option><option value="50">Fast</option></select>
-  <label>Seed <input type="number" id="seed" value="1"></label>
-  <button id="bBatch">Run 100 seeds</button>
+<div id="top" class="bar">
+  <button id="menuBtn" aria-label="Menu">&#9776;</button>
+  <div style="flex:1;min-width:0"><div class="ttl">Muster</div><div id="status">Drag to look around, pinch to zoom. Open the menu to set up armies.</div></div>
 </div>
-<div class="status" id="status">Set up both sides, then run the battle.</div>
-<div class="muted" id="best"></div>
-<div class="tabs"><button class="tab A" data-tab="A">Red (attacker)</button><button class="tab B" data-tab="B">Blue (defender)</button></div>
-<div id="side" class="panel"></div>
-<div class="panel">
-  <div class="muted">Battle log, every roll shown</div>
-  <div id="log"></div>
-</div>
-<div class="panel">
-  <div class="muted">Plan JSON for sharing a setup. Export fills the box, import reads it.</div>
-  <textarea id="planBox" spellcheck="false"></textarea>
-  <div class="row">
-    <button class="small" data-io="exA">Export Red</button><button class="small" data-io="exB">Export Blue</button>
-    <button class="small" data-io="imA">Import Red</button><button class="small" data-io="imB">Import Blue</button>
+<div id="hint"></div>
+<div id="bottom" class="bar">
+  <div style="display:flex;gap:6px">
+    <button class="primary" id="bRun">Run</button>
+    <button id="bPause">Pause</button>
+    <button id="bStep">Step</button>
+    <button id="bReset">Reset</button>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button id="zOut" aria-label="Zoom out">&minus;</button>
+    <button id="zIn" aria-label="Zoom in">+</button>
   </div>
 </div>
+<div id="scrim"></div>
+<div id="drawer">
+  <div class="dhead"><h3>Muster setup</h3><button id="closeBtn">Close</button></div>
+  <div class="muted">Bronze Age, open frontier. Red marches from the left edge and must get 35% of its army off the right edge. Blue must stop it. Three mountain passes and a river with one bridge and two fords.</div>
+  <div class="panel">
+    <h3>Battle</h3>
+    <div class="row">
+      <label>Speed</label><select id="speed"><option value="400">Slow</option><option value="140" selected>Normal</option><option value="40">Fast</option><option value="10">Very fast</option></select>
+      <label>Seed</label><input type="number" id="seed" value="1">
+    </div>
+    <div class="row"><button id="bBatch">Run 100 seeds</button></div>
+    <div class="status" id="dstatus"></div>
+    <div class="muted" id="best"></div>
+  </div>
+  <div class="tabs"><button class="tab A" data-tab="A">Red (attacker)</button><button class="tab B" data-tab="B">Blue (defender)</button></div>
+  <div id="side" class="panel"></div>
+  <div class="panel">
+    <h3>Battle log</h3>
+    <div class="muted">Every roll is shown.</div>
+    <div id="log"></div>
+  </div>
+  <div class="panel">
+    <h3>Share a setup</h3>
+    <div class="muted">Export fills the box, import reads it.</div>
+    <textarea id="planBox" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="small" data-io="exA">Export Red</button><button class="small" data-io="exB">Export Blue</button>
+      <button class="small" data-io="imA">Import Red</button><button class="small" data-io="imB">Import Blue</button>
+    </div>
+  </div>
 </div>
 <script>
+
 // GREEN PHONE EDIT: everything above the UI marker is pure simulation and runs headless for testing
 "use strict";
-var W = 40, H = 24, MAX_TURNS = 80;
+var W = 80, H = 48, MAX_TURNS = 200; // GREEN PHONE EDIT: v2 map is 4x the area
 
 var TER = {
   ".": { n: "open", cost: 1, ccost: 1, cover: -2 },
@@ -81,7 +109,9 @@ var TER = {
   ",": { n: "brush", cost: 2, ccost: 3, cover: 4 },
   "T": { n: "trees", cost: 2, ccost: Infinity, cover: 5 },
   "^": { n: "hill", cost: 2, ccost: 2, cover: 1, high: true },
-  "#": { n: "cliff", cost: Infinity, ccost: Infinity, cover: 0 }
+  "#": { n: "cliff", cost: Infinity, ccost: Infinity, cover: 0 },
+  "w": { n: "river", cost: Infinity, ccost: Infinity, cover: 0 },
+  "~": { n: "ford", cost: 3, ccost: 4, cover: -4 }
 };
 
 var UNITS = {
@@ -102,17 +132,45 @@ var FSTATES = ["engaged", "fallingback", "routed", "dead"];
 var SIGNALS = ["A", "B", "C", "D"];
 
 function buildMap() {
-  var m = [], x, y;
+  // GREEN PHONE EDIT: fixed-seed terrain so every player gets the same world
+  var m = [], x, y, rnd = mulberry32(4242);
   for (y = 0; y < H; y++) { m.push([]); for (x = 0; x < W; x++) m[y].push("."); }
-  function put(list, c) { list.forEach(function (p) { m[p[1]][p[0]] = c; }); }
-  function rect(x0, y0, x1, y1, c) { for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) m[yy][xx] = c; }
-  for (x = 12; x <= 28; x++) for (y = 0; y < H; y++) {
-    if (y < 7 || y > 16) m[y][x] = "#"; else if (y === 7 || y === 16) m[y][x] = "^";
+  function noise(step) {
+    var gw = Math.ceil(W / step) + 2, gh = Math.ceil(H / step) + 2, g = [];
+    for (var i = 0; i < gw * gh; i++) g.push(rnd());
+    return function (px, py) {
+      var fx = px / step, fy = py / step, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      var sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      var a = g[y0 * gw + x0], b = g[y0 * gw + x0 + 1], c = g[(y0 + 1) * gw + x0], d = g[(y0 + 1) * gw + x0 + 1];
+      var top = a + (b - a) * sx, bot = c + (d - c) * sx;
+      return top + (bot - top) * sy;
+    };
   }
-  rect(3, 2, 6, 5, "T"); rect(33, 17, 37, 21, "T"); rect(30, 5, 33, 8, ","); rect(31, 14, 33, 15, "^"); rect(7, 16, 9, 18, ",");
-  for (x = 0; x < W; x++) { m[11][x] = "="; m[12][x] = "="; }
-  put([[14, 9], [15, 9], [16, 9], [15, 8], [16, 8], [22, 14], [23, 14], [24, 14], [23, 15], [24, 15]], ",");
-  put([[19, 8], [20, 8], [19, 15], [20, 15]], "T");
+  var forest = noise(7), hills = noise(9), edge = noise(5);
+  for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+    var f = forest(x, y), h = hills(x, y);
+    if (f > 0.74) m[y][x] = "T"; else if (f > 0.64) m[y][x] = ",";
+    if (h > 0.8 && m[y][x] === ".") m[y][x] = "^";
+  }
+  for (y = 0; y < H; y++) {
+    var L = 33 + Math.round(edge(3, y) * 4), R = 47 + Math.round(edge(60, y) * 4);
+    for (x = L; x <= R; x++) {
+      if (y >= 9 && y <= 11) m[y][x] = (x % 4 === 0) ? "," : ".";
+      else if (y === 8 || y === 12) m[y][x] = "^";
+      else if (y >= 21 && y <= 27) m[y][x] = ((x * 7 + y * 3) % 11 === 0) ? "," : ".";
+      else if (y === 20 || y === 28) m[y][x] = "^";
+      else if (y >= 37 && y <= 39) m[y][x] = ((x + y) % 3 === 0) ? "T" : ",";
+      else if (y === 36 || y === 40) m[y][x] = "^";
+      else m[y][x] = "#";
+    }
+  }
+  [[37, 22], [38, 22], [39, 22], [38, 21], [44, 26], [45, 26], [46, 26], [45, 27]].forEach(function (p) { m[p[1]][p[0]] = ","; });
+  for (y = 0; y < H; y++) {
+    var rx = 62 + Math.round(Math.sin(y / 5) * 1.5);
+    for (var dx = 0; dx < 2; dx++) m[y][rx + dx] = (y === 9 || y === 10 || y === 38 || y === 39) ? "~" : "w";
+  }
+  for (x = 0; x < W; x++) { m[23][x] = "="; m[24][x] = "="; }
+  for (y = 0; y < H; y++) if (m[y][W - 1] !== "=") m[y][W - 1] = ".";
   return m;
 }
 var MAP = buildMap();
@@ -120,14 +178,14 @@ function ter(x, y) { return TER[MAP[y][x]]; }
 function inb(x, y) { return x >= 0 && y >= 0 && x < W && y < H; }
 function inZone(side, x, y) {
   if (!inb(x, y) || ter(x, y).cost === Infinity) return false;
-  return side === "A" ? x <= 5 : (x >= 12 && x <= 37);
+  return side === "A" ? x <= 8 : (x >= 30 && x <= 74);
 }
 function cheb(a, b) { return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)); }
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 function groupCost(g) { var u = UNITS[g.type], s = SKILLS[g.skill]; return Math.ceil(g.count * u.cost * s.mult); }
 function planCost(p) { return p.groups.reduce(function (a, g) { return a + groupCost(g); }, 0); }
-var BASE_BUDGET = 800;
+var BASE_BUDGET = 1200;
 function budgetFor(h) { return Math.round(BASE_BUDGET * (h ? h.troops : 1)); }
 
 function nearestZoneTile(side, x, y) {
@@ -163,7 +221,7 @@ function cleanRule(r, names) {
 function clampInt(v, lo, hi, d) { v = Math.round(Number(v)); if (!isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); }
 
 function sanitizePlan(raw, side, h) {
-  var src = (raw && Array.isArray(raw.groups)) ? raw.groups.slice(0, 8) : [];
+  var src = (raw && Array.isArray(raw.groups)) ? raw.groups.slice(0, 10) : [];
   var used = {}, groups = [];
   src.forEach(function (g, i) {
     var o = {};
@@ -173,7 +231,7 @@ function sanitizePlan(raw, side, h) {
     var nm = String(g.name || (UNITS[o.type].n + " " + (i + 1))).replace(/[^\w \-']/g, "").slice(0, 24) || ("Group " + (i + 1));
     while (used[nm]) nm = nm + "+";
     used[nm] = 1; o.name = nm;
-    var x = clampInt(g.x, 0, W - 1, side === "A" ? 2 : 30), y = clampInt(g.y, 0, H - 1, 11);
+    var x = clampInt(g.x, 0, W - 1, side === "A" ? 4 : 55), y = clampInt(g.y, 0, H - 1, 23);
     if (!inZone(side, x, y)) { var p = nearestZoneTile(side, x, y); x = p[0]; y = p[1]; }
     o.x = x; o.y = y;
     o.stance = STANCES.indexOf(g.stance) >= 0 ? g.stance : "hold";
@@ -202,33 +260,38 @@ function sanitizePlan(raw, side, h) {
 
 var BUILTIN = {
   A: { groups: [
-    { name: "Vanguard", type: "spear", skill: "trained", count: 140, x: 4, y: 11, stance: "advance", fallback: [2, 11], rules: [
+    { name: "Vanguard", type: "spear", skill: "trained", count: 200, x: 7, y: 23, stance: "advance", fallback: [3, 23], rules: [
       { if: { type: "strengthBelow", n: 35 }, then: { type: "signal", s: "A" } },
       { if: { type: "strengthBelow", n: 35 }, then: { type: "fallback" } } ] },
-    { name: "Bowmen", type: "archer", skill: "trained", count: 80, x: 2, y: 12, stance: "advance", fallback: [1, 12], rules: [
+    { name: "Bowmen", type: "archer", skill: "trained", count: 100, x: 4, y: 24, stance: "advance", fallback: [1, 24], rules: [
       { if: { type: "signal", s: "A" }, then: { type: "fallback" } } ] },
-    { name: "Runners", type: "skirm", skill: "trained", count: 60, x: 5, y: 9, stance: "advance", rules: [
+    { name: "Runners", type: "skirm", skill: "trained", count: 80, x: 8, y: 21, stance: "advance", rules: [
       { if: { type: "enemyWithin", n: 3 }, then: { type: "attack" } } ] },
-    { name: "Chariots", type: "chariot", skill: "trained", count: 20, x: 3, y: 14, stance: "hold", rules: [
-      { if: { type: "turn", n: 10 }, then: { type: "advance" } },
+    { name: "Flankers", type: "skirm", skill: "trained", count: 50, x: 6, y: 12, stance: "move", waypoint: [52, 10], rules: [
+      { if: { type: "enemyWithin", n: 3 }, then: { type: "attack" } },
+      { if: { type: "turn", n: 70 }, then: { type: "advance" } } ] },
+    { name: "Chariots", type: "chariot", skill: "trained", count: 30, x: 5, y: 27, stance: "hold", rules: [
+      { if: { type: "turn", n: 25 }, then: { type: "advance" } },
       { if: { type: "enemyWithin", n: 4 }, then: { type: "charge" } } ] }
   ] },
   B: { groups: [
-    { name: "Shield Wall", type: "spear", skill: "trained", count: 150, x: 27, y: 11, stance: "hold", fallback: [33, 11], rules: [
-      { if: { type: "strengthBelow", n: 65 }, then: { type: "signal", s: "A" } },
+    { name: "Shield Wall", type: "spear", skill: "trained", count: 200, x: 66, y: 23, stance: "hold", fallback: [72, 23], rules: [
+      { if: { type: "strengthBelow", n: 85 }, then: { type: "signal", s: "A" } },
       { if: { type: "strengthBelow", n: 65 }, then: { type: "fallback" } } ] },
-    { name: "Ridge Bows", type: "archer", skill: "trained", count: 60, x: 21, y: 7, stance: "hold", rules: [] },
-    { name: "Brush Lurkers", type: "skirm", skill: "trained", count: 70, x: 16, y: 9, stance: "hide", rules: [
+    { name: "Ridge Bows", type: "archer", skill: "trained", count: 80, x: 42, y: 20, stance: "hold", rules: [] },
+    { name: "Pass Lurkers", type: "skirm", skill: "trained", count: 70, x: 38, y: 22, stance: "hide", rules: [
       { if: { type: "enemyWithin", n: 2 }, then: { type: "attack" } } ] },
-    { name: "Hidden Chariots", type: "chariot", skill: "trained", count: 15, x: 31, y: 6, stance: "hide", rules: [
-      { if: { type: "signal", s: "A" }, then: { type: "charge" } } ] }
+    { name: "Hidden Chariots", type: "chariot", skill: "trained", count: 25, x: 68, y: 30, stance: "hide", rules: [
+      { if: { type: "signal", s: "A" }, then: { type: "charge" } } ] },
+    { name: "North Watch", type: "skirm", skill: "trained", count: 50, x: 65, y: 10, stance: "hold", rules: [] },
+    { name: "South Watch", type: "spear", skill: "trained", count: 50, x: 65, y: 38, stance: "hold", rules: [] }
   ] }
 };
 
 // ---------- pathing ----------
 function costFor(cls, x, y) { var t = ter(x, y); return cls === "chariot" ? t.ccost : t.cost; }
 var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-function distField(cls, targets) {
+function distField(cls, targets, src) { // GREEN PHONE EDIT: src lets the search stop once the mover is reached
   var N = W * H, dist = new Float64Array(N).fill(Infinity), heap = [];
   function push(i, d) { heap.push([d, i]); var k = heap.length - 1; while (k > 0) { var p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; var t = heap[p]; heap[p] = heap[k]; heap[k] = t; k = p; } }
   function pop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var k = 0; for (;;) { var l = 2 * k + 1, r = l + 1, m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; var t = heap[m]; heap[m] = heap[k]; heap[k] = t; k = m; } } return top; }
@@ -236,6 +299,7 @@ function distField(cls, targets) {
   while (heap.length) {
     var e = pop(), d = e[0], i = e[1];
     if (d > dist[i]) continue;
+    if (src !== undefined && i === src) break;
     var x = i % W, y = (i / W) | 0;
     for (var k = 0; k < 8; k++) {
       var nx = x + DIRS[k][0], ny = y + DIRS[k][1];
@@ -281,7 +345,14 @@ function enemies(sim, g) { return sim.groups.filter(function (e) { return e.side
 function visibleEnemies(sim, g) { return enemies(sim, g).filter(function (e) { return !e.hidden; }); }
 function nearest(g, list) { var b = null, bd = 1e9; list.forEach(function (e) { var d = cheb(g, e); if (d < bd || (d === bd && b && e.id < b.id)) { bd = d; b = e; } }); return b; }
 function reveal(sim, g, why) { if (g.hidden) { g.hidden = false; log(sim, (g.side === "A" ? "Red " : "Blue ") + g.name + " revealed: " + why); } }
-function field(sim, cls, key, targets) { var k = cls + "|" + key; if (!sim.fieldCache[k]) sim.fieldCache[k] = distField(cls, targets); return sim.fieldCache[k]; }
+var STATIC_FIELDS = {};
+function field(sim, cls, key, targets, g) {
+  var k = cls + "|" + key;
+  if (key.charAt(0) !== "e") { if (!STATIC_FIELDS[k]) STATIC_FIELDS[k] = distField(cls, targets); return STATIC_FIELDS[k]; }
+  k += "|" + g.x + "," + g.y;
+  if (!sim.fieldCache[k]) sim.fieldCache[k] = distField(cls, targets, g.y * W + g.x);
+  return sim.fieldCache[k];
+}
 function cls(g) { return g.type === "chariot" ? "chariot" : "foot"; }
 
 function condTrue(sim, g, c) {
@@ -334,7 +405,7 @@ function tick(sim) {
     else if (mode === "hold" || mode === "hide") return;
     else if (mode === "move" && g.waypoint) { target = [g.waypoint]; key = "p" + g.waypoint; }
     else if (mode === "fallback") {
-      var fb = g.fallback || [g.side === "A" ? 1 : W - 3, 11];
+      var fb = g.fallback || [g.side === "A" ? 1 : W - 3, 23];
       if (g.x === fb[0] && g.y === fb[1]) { g.mode = "hold"; g.state = "ok"; return; }
       target = [fb]; key = "p" + fb;
     }
@@ -354,7 +425,7 @@ function tick(sim) {
       target = exitTiles(); key = "exit";
     }
     else return;
-    var f = field(sim, cls(g), key, target);
+    var f = field(sim, cls(g), key, target, g);
     var mp = g.state === "routed" ? u.speed + 0.5 : u.speed, guard = 0;
     while (mp > 0 && guard++ < 8) {
       var cur = f[g.y * W + g.x];
@@ -389,7 +460,7 @@ function tick(sim) {
     enemies(sim, g).forEach(function (e) {
       if (!g.hidden || !fighting(e)) return;
       var d = cheb(g, e);
-      if (d > 7) return;
+      if (d > 8) return;
       var r = d20(sim), tot = r + skillMod(sim, e) + (e.type === "skirm" ? 2 : 0) - Math.floor(d / 2);
       if (tot >= dc) { log(sim, (e.side === "A" ? "Red " : "Blue ") + e.name + " spot roll d20=" + r + " total " + tot + " vs " + dc + ": spotted " + g.name); g.hidden = false; }
     });
@@ -486,28 +557,28 @@ function buildPrompt(s, h, guidance) {
   var units = Object.keys(UNITS).map(function (k) { var u = UNITS[k]; return k + ": cost " + u.cost + "/soldier, speed " + u.speed + ", melee " + u.melee + ", armor " + u.armor + ", range " + u.range + ", stealth " + u.stealth + ", morale " + u.morale + ", charge bonus " + u.charge; }).join("\n");
   var system = "You are the " + me + " commander in Muster, a deterministic turn based tactics simulation. You plan everything before the battle, then you cannot intervene. Reply with one JSON object only.";
   var user = [
-    "MAP 40x24. x runs 0..39 left to right, y runs 0..23 top to bottom. Columns header shows x mod 10.",
+    "MAP 80x48. x runs 0..79 left to right, y runs 0..47 top to bottom. The header shows x mod 10.",
     mapAscii(),
-    "Legend: . open (cover -2), = road (cover -4, chariots move fast), , brush (cover +4, slow), T trees (cover +5, slow, chariots cannot enter), ^ hill (high ground +2 to hit and in melee, slow), # cliff (impassable).",
-    "The only route from left to right is the pass between x 12 and 28, rows y 7..16.",
+    "Legend: . open (cover -2), = road (cover -4, chariots move fast), , brush (cover +4, slow), T trees (cover +5, slow, chariots cannot enter), ^ hill (high ground +2 to hit and in melee, slow), # cliff (impassable), w river (impassable), ~ ford (slow, exposed).",
+    "A mountain range runs top to bottom around x 33..51 with three passes: north (y 9..11, narrow, brush), central (y 21..27, the road), south (y 37..39, trees and brush). A river runs near x 61..64 (w is water, impassable). Cross it at the road bridge (y 23..24) or the fords (~) at y 9..10 and y 38..39.",
     "",
-    "OBJECTIVES: Red starts in x 0..5 and must get 35% of its starting soldiers onto column x=39. Blue deploys in x 12..37 and wins if Red routs, dies, or fails by turn " + MAX_TURNS + ".",
-    "YOU ARE " + me + ". Your deploy zone: " + (s === "A" ? "x 0..5" : "x 12..37") + ". Your budget: " + budgetFor(h) + " points. Your side skill modifier: " + (h.skill || 0) + ".",
+    "OBJECTIVES: Red starts in x 0..8 and must get 35% of its starting soldiers onto column x=79. Blue deploys in x 12..37 and wins if Red routs, dies, or fails by turn " + MAX_TURNS + ".",
+    "YOU ARE " + me + ". Your deploy zone: " + (s === "A" ? "x 0..8" : "x 30..74") + ". Your budget: " + budgetFor(h) + " points. Your side skill modifier: " + (h.skill || 0) + ".",
     "Enemy budget is about " + budgetFor(currentH(other)) + " points. You cannot see the enemy plan.",
     "",
     "UNITS (cost per soldier):\n" + units,
     "SKILL tiers: levy (rolls -2, morale -15, cost x0.7), trained (normal), veteran (rolls +2, morale +15, cost x1.5).",
     "",
-    "MECHANICS: each turn runs orders, movement, spotting, ranged fire, melee, morale. Ranged units fire at the nearest visible enemy 2..range tiles away. Hidden groups stay invisible until spotted: each enemy within 7 tiles rolls d20 + skill - distance/2 against 10 + stealth + terrain cover + skill (-4 if the hidden group moved). A hidden group that attacks gets +4 and shocks the target's morale. Melee happens between adjacent groups. Losses drain morale; at morale 25 a group routs and flees to its own edge, taking double losses. Charge mode adds the charge bonus on first contact. Being attacked by two groups at once hurts morale. Total score: winning with fewer points is better.",
+    "MECHANICS: each turn runs orders, movement, spotting, ranged fire, melee, morale. Ranged units fire at the nearest visible enemy 2..range tiles away. Hidden groups stay invisible until spotted: each enemy within 8 tiles rolls d20 + skill - distance/2 against 10 + stealth + terrain cover + skill (-4 if the hidden group moved). A hidden group that attacks gets +4 and shocks the target's morale. Melee happens between adjacent groups. Losses drain morale; at morale 25 a group routs and flees to its own edge, taking double losses. Charge mode adds the charge bonus on first contact. Being attacked by two groups at once hurts morale. Total score: winning with fewer points is better.",
     "",
     "ORDERS: each group has a starting stance and up to 4 rules. Every turn, each unfired rule whose condition is true fires once, in order.",
-    "Stances: hold, hide, advance (Red: march for x=39, fight what blocks; Blue: close on nearest enemy), move (go to waypoint), attack (close on nearest visible enemy).",
+    "Stances: hold, hide, advance (Red: march for x=79, fight what blocks; Blue: close on nearest enemy), move (go to waypoint), attack (close on nearest visible enemy).",
     "Conditions: {\"type\":\"enemyWithin\",\"n\":tiles}, {\"type\":\"strengthBelow\",\"n\":percent}, {\"type\":\"signal\",\"s\":\"A\"|\"B\"|\"C\"|\"D\"}, {\"type\":\"turn\",\"n\":turn}, {\"type\":\"friendState\",\"group\":\"exact friendly group name\",\"state\":\"engaged\"|\"fallingback\"|\"routed\"|\"dead\"}, {\"type\":\"spotted\"}.",
     "Actions: {\"type\":\"attack\"}, {\"type\":\"charge\"}, {\"type\":\"hold\"}, {\"type\":\"advance\"}, {\"type\":\"move\"} (to waypoint), {\"type\":\"fallback\"} (to fallback point), {\"type\":\"hide\"}, {\"type\":\"signal\",\"s\":\"A\"} (signals are shared by your whole side).",
     "",
     "COMMANDER'S GUIDANCE FROM YOUR HUMAN: " + (guidance && guidance.trim() ? guidance.trim() : "(none, use your own judgment)"),
     "",
-    "Reply with JSON exactly in this shape, max 8 groups, stay within budget:",
+    "Reply with JSON exactly in this shape, max 10 groups, stay within budget:",
     "{\"reasoning\":\"two or three sentences\",\"groups\":[{\"name\":\"Shield Wall\",\"type\":\"spear\",\"skill\":\"trained\",\"count\":120,\"x\":20,\"y\":11,\"stance\":\"hold\",\"waypoint\":[x,y] or null,\"fallback\":[x,y] or null,\"rules\":[{\"if\":{\"type\":\"strengthBelow\",\"n\":50},\"then\":{\"type\":\"fallback\"}}]}]}"
   ].join("\n");
   return { system: system, user: user };
@@ -524,6 +595,7 @@ if (typeof module !== "undefined" && typeof document === "undefined") {
 }
 
 // ================= UI MARKER =================
+// GREEN PHONE EDIT: v2 interface, fullscreen camera map plus slide-out menu
 if (typeof document !== "undefined") (function () {
   var PROVIDERS = {
     anthropic: { n: "Anthropic (Claude)", base: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
@@ -531,8 +603,9 @@ if (typeof document !== "undefined") (function () {
     openai: { n: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-5" },
     custom: { n: "Custom OpenAI-style URL", base: "", model: "" }
   };
-  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem("muster_" + k)); localStorage.setItem("muster_" + k, JSON.stringify(v)); } catch (e) { return null; } }
+  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem("muster2_" + k)); localStorage.setItem("muster2_" + k, JSON.stringify(v)); } catch (e) { return null; } }
   function deep(o) { return JSON.parse(JSON.stringify(o)); }
+  var $ = function (id) { return document.getElementById(id); };
 
   var S = {
     tab: "B",
@@ -541,41 +614,77 @@ if (typeof document !== "undefined") (function () {
     ai: store("ai") || { A: { provider: "xai", base: PROVIDERS.xai.base, model: PROVIDERS.xai.model, key: "", guidance: "" }, B: { provider: "anthropic", base: PROVIDERS.anthropic.base, model: PROVIDERS.anthropic.model, key: "", guidance: "" } },
     plans: store("plans") || { A: deep(BUILTIN.A), B: deep(BUILTIN.B) },
     reasoning: { A: "", B: "" },
-    sel: null, tapMode: null, sim: null, timer: null, busy: { A: false, B: false }
+    sel: null, tapMode: null, sim: null, timer: null, busy: { A: false, B: false }, batching: false
   };
   currentH = function (s) { return S.h[s]; };
   function save() { store("ctrl", S.ctrl); store("h", S.h); store("ai", S.ai); store("plans", S.plans); }
 
-  var cv = document.getElementById("cv"), cx = cv.getContext("2d");
-  function resize() { var w = cv.clientWidth * (window.devicePixelRatio || 1); cv.width = w; cv.height = w * H / W; draw(); }
+  // ----- camera -----
+  var cv = $("cv"), cx = cv.getContext("2d"), dpr = 1;
+  var cam = { x: 0, y: 0, z: 18 }; // z = css px per tile
+  var vw = 0, vh = 0;
+  function resize() {
+    dpr = window.devicePixelRatio || 1; vw = window.innerWidth; vh = window.innerHeight;
+    cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+    clampCam(); draw();
+  }
+  function clampCam() {
+    var mz = Math.min(vw / W, vh / H) * 0.9;
+    cam.z = Math.max(Math.max(5, mz), Math.min(48, cam.z));
+    var vwT = vw / cam.z, vhT = vh / cam.z, pad = 2;
+    cam.x = vwT >= W + pad * 2 ? (W - vwT) / 2 : Math.max(-pad, Math.min(W + pad - vwT, cam.x));
+    cam.y = vhT >= H + pad * 2 ? (H - vhT) / 2 : Math.max(-pad - 1.5, Math.min(H + pad + 2 - vhT, cam.y));
+  }
+  function centerOn(tx, ty) { cam.x = tx + 0.5 - vw / cam.z / 2; cam.y = ty + 0.5 - vh / cam.z / 2; clampCam(); }
+  function zoomAt(f, sx, sy) {
+    var wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z;
+    cam.z *= f; clampCam();
+    cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); draw();
+  }
   window.addEventListener("resize", resize);
 
-  var COL = { ".": "#ece6cf", "=": "#d9c9a0", ",": "#bfd497", "T": "#8fbc78", "^": "#dcbc8c", "#": "#9a9186" };
-  function draw() {
-    var ts = cv.width / W;
-    cx.clearRect(0, 0, cv.width, cv.height);
-    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-      var c = MAP[y][x]; cx.fillStyle = COL[c]; cx.fillRect(x * ts, y * ts, ts + 0.5, ts + 0.5);
-      if (c === "T") { cx.fillStyle = "#5f9a4e"; cx.beginPath(); cx.arc(x * ts + ts / 2, y * ts + ts / 2, ts * 0.3, 0, 7); cx.fill(); }
-      if (c === "#") { cx.strokeStyle = "#7f776d"; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x * ts, y * ts + ts); cx.lineTo(x * ts + ts, y * ts); cx.stroke(); }
-      if (c === "^") { cx.strokeStyle = "#b8965f"; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(x * ts + ts * 0.2, y * ts + ts * 0.7); cx.lineTo(x * ts + ts * 0.5, y * ts + ts * 0.3); cx.lineTo(x * ts + ts * 0.8, y * ts + ts * 0.7); cx.stroke(); }
+  // ----- drawing -----
+  var COL = { ".": "#ece6cf", "=": "#d9c9a0", ",": "#bfd497", "T": "#8fbc78", "^": "#dcbc8c", "#": "#9a9186", "w": "#8fc3e0", "~": "#b9dcee" };
+  var mini = document.createElement("canvas"); mini.width = W; mini.height = H;
+  (function () { var m = mini.getContext("2d"); for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) { m.fillStyle = COL[MAP[y][x]]; m.fillRect(x, y, 1, 1); } })();
+  var MINI = { s: 2, x: 0, y: 0, w: 0, h: 0 };
+  var raf = 0;
+  function draw() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; paint(); }); }
+  function groupsToDraw() {
+    if (S.sim) return S.sim.groups.filter(function (g) { return g.state !== "dead" && g.state !== "fled" && g.state !== "exited"; });
+    var out = [];
+    ["A", "B"].forEach(function (s) { S.plans[s].groups.forEach(function (g, i) { out.push({ side: s, idx: i, name: g.name, x: g.x, y: g.y, count: g.count, hidden: g.stance === "hide", type: g.type, state: "ok" }); }); });
+    return out;
+  }
+  function paint() {
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.fillStyle = "#e3dcc3"; cx.fillRect(0, 0, vw, vh);
+    var z = cam.z, x0 = Math.max(0, Math.floor(cam.x)), y0 = Math.max(0, Math.floor(cam.y));
+    var x1 = Math.min(W - 1, Math.ceil(cam.x + vw / z)), y1 = Math.min(H - 1, Math.ceil(cam.y + vh / z));
+    function sx(x) { return (x - cam.x) * z; } function sy(y) { return (y - cam.y) * z; }
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+      var c = MAP[y][x], px = sx(x), py = sy(y);
+      cx.fillStyle = COL[c]; cx.fillRect(px, py, z + 0.6, z + 0.6);
+      if (c === "T") { cx.fillStyle = "#5f9a4e"; cx.beginPath(); cx.arc(px + z / 2, py + z / 2, z * 0.3, 0, 7); cx.fill(); }
+      else if (c === "#") { cx.strokeStyle = "#7f776d"; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(px, py + z); cx.lineTo(px + z, py); cx.stroke(); }
+      else if (c === "^") { cx.strokeStyle = "#b8965f"; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(px + z * 0.2, py + z * 0.7); cx.lineTo(px + z * 0.5, py + z * 0.3); cx.lineTo(px + z * 0.8, py + z * 0.7); cx.stroke(); }
+      else if (c === "w" && z > 10) { cx.strokeStyle = "#cfe6f3"; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(px + z * 0.15, py + z * 0.5); cx.quadraticCurveTo(px + z * 0.5, py + z * 0.25, px + z * 0.85, py + z * 0.5); cx.stroke(); }
       if (!S.sim) {
-        if (inZone("A", x, y)) { cx.fillStyle = "rgba(192,57,43,0.10)"; cx.fillRect(x * ts, y * ts, ts, ts); }
-        if (inZone("B", x, y)) { cx.fillStyle = "rgba(44,111,187,0.08)"; cx.fillRect(x * ts, y * ts, ts, ts); }
+        if (inZone("A", x, y)) { cx.fillStyle = "rgba(192,57,43,0.10)"; cx.fillRect(px, py, z, z); }
+        else if (inZone("B", x, y)) { cx.fillStyle = "rgba(44,111,187,0.07)"; cx.fillRect(px, py, z, z); }
       }
+      if (x === W - 1 && y % 2 === 0) { cx.fillStyle = "rgba(192,57,43,0.25)"; cx.fillRect(px, py, z, z); }
     }
-    cx.fillStyle = "rgba(192,57,43,0.25)"; for (y = 0; y < H; y += 2) cx.fillRect((W - 1) * ts, y * ts, ts, ts);
-    var list;
-    if (S.sim) list = S.sim.groups.filter(function (g) { return g.state !== "dead" && g.state !== "fled" && g.state !== "exited"; });
-    else list = [].concat(S.plans.A.groups.map(function (g, i) { return { side: "A", idx: i, name: g.name, x: g.x, y: g.y, count: g.count, hidden: g.stance === "hide", type: g.type, state: "ok" }; }),
-      S.plans.B.groups.map(function (g, i) { return { side: "B", idx: i, name: g.name, x: g.x, y: g.y, count: g.count, hidden: g.stance === "hide", type: g.type, state: "ok" }; }));
-    var stack = {};
+    if (z >= 14) { cx.strokeStyle = "rgba(0,0,0,0.05)"; cx.lineWidth = 1; cx.beginPath(); for (var gx = x0; gx <= x1 + 1; gx++) { cx.moveTo(sx(gx), sy(y0)); cx.lineTo(sx(gx), sy(y1 + 1)); } for (var gy = y0; gy <= y1 + 1; gy++) { cx.moveTo(sx(x0), sy(gy)); cx.lineTo(sx(x1 + 1), sy(gy)); } cx.stroke(); }
+
+    var list = groupsToDraw(), stack = {};
     list.forEach(function (g) {
-      var k = g.x + "," + g.y, n = stack[k] = (stack[k] || 0) + 1, off = (n - 1) * ts * 0.25;
-      var px = g.x * ts + ts / 2 + off, py = g.y * ts + ts / 2 - off;
-      var r = ts * (0.33 + 0.3 * Math.min(1, g.count / 200));
-      cx.globalAlpha = g.hidden ? 0.4 : 1;
-      cx.fillStyle = g.state === "routed" ? "#999" : (g.side === "A" ? "#c0392b" : "#2c6fbb");
+      var k = g.x + "," + g.y, n = stack[k] = (stack[k] || 0) + 1, off = (n - 1) * z * 0.25;
+      var px = sx(g.x) + z / 2 + off, py = sy(g.y) + z / 2 - off;
+      if (px < -z || py < -z || px > vw + z || py > vh + z) return;
+      var r = Math.max(4.5, z * (0.34 + 0.3 * Math.min(1, g.count / 250)));
+      cx.globalAlpha = g.hidden ? 0.42 : 1;
+      cx.fillStyle = g.state === "routed" ? "#9a9a9a" : (g.side === "A" ? "#c0392b" : "#2c6fbb");
       cx.beginPath();
       if (g.type === "chariot") { cx.moveTo(px, py - r); cx.lineTo(px + r, py + r * 0.8); cx.lineTo(px - r, py + r * 0.8); cx.closePath(); }
       else if (g.type === "archer" || g.type === "skirm") cx.arc(px, py, r, 0, 7);
@@ -586,40 +695,116 @@ if (typeof document !== "undefined") (function () {
       var isSel = S.sel && !S.sim && S.sel.side === g.side && S.sel.idx === g.idx;
       if (isSel) { cx.strokeStyle = "#d4a017"; cx.lineWidth = 3; cx.beginPath(); cx.arc(px, py, r + 4, 0, 7); cx.stroke(); }
       cx.globalAlpha = 1;
-      cx.fillStyle = "#fff"; cx.font = "bold " + Math.max(9, ts * 0.42) + "px system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle";
-      cx.fillText(String(g.count), px, py + 1);
+      cx.fillStyle = "#fff"; cx.font = "bold " + Math.max(8, z * 0.42) + "px system-ui"; cx.textAlign = "center"; cx.textBaseline = "middle";
+      if (z >= 11) cx.fillText(String(g.count), px, py + 1);
+      if (z >= 20 || isSel) { cx.font = Math.max(10, z * 0.4) + "px system-ui"; cx.fillStyle = "rgba(43,42,38,0.85)"; cx.fillText(g.name, px, py + r + Math.max(8, z * 0.35)); }
     });
     if (S.sel && !S.sim) {
-      var g = S.plans[S.sel.side].groups[S.sel.idx];
-      if (g) {
-        [["W", g.waypoint, "#d4a017"], ["F", g.fallback, "#666"]].forEach(function (m) {
-          if (!m[1]) return;
-          var mx = m[1][0] * ts + ts / 2, my = m[1][1] * ts + ts / 2;
-          cx.setLineDash([4, 4]); cx.strokeStyle = m[2]; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(g.x * ts + ts / 2, g.y * ts + ts / 2); cx.lineTo(mx, my); cx.stroke(); cx.setLineDash([]);
-          cx.fillStyle = m[2]; cx.beginPath(); cx.moveTo(mx, my - ts * 0.45); cx.lineTo(mx + ts * 0.45, my); cx.lineTo(mx, my + ts * 0.45); cx.lineTo(mx - ts * 0.45, my); cx.closePath(); cx.fill();
-          cx.fillStyle = "#fff"; cx.fillText(m[0], mx, my + 1);
-        });
-      }
+      var sg = S.plans[S.sel.side].groups[S.sel.idx];
+      if (sg) [["W", sg.waypoint, "#d4a017"], ["F", sg.fallback, "#666"]].forEach(function (m) {
+        if (!m[1]) return;
+        var mx = sx(m[1][0]) + z / 2, my = sy(m[1][1]) + z / 2, d = Math.max(7, z * 0.45);
+        cx.setLineDash([5, 5]); cx.strokeStyle = m[2]; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(sx(sg.x) + z / 2, sy(sg.y) + z / 2); cx.lineTo(mx, my); cx.stroke(); cx.setLineDash([]);
+        cx.fillStyle = m[2]; cx.beginPath(); cx.moveTo(mx, my - d); cx.lineTo(mx + d, my); cx.lineTo(mx, my + d); cx.lineTo(mx - d, my); cx.closePath(); cx.fill();
+        cx.fillStyle = "#fff"; cx.font = "bold " + Math.max(9, d) + "px system-ui"; cx.fillText(m[0], mx, my + 1);
+      });
     }
+    // minimap
+    var ms = Math.max(1.5, Math.min(2.6, vw / 200)); MINI.s = ms; MINI.w = W * ms; MINI.h = H * ms;
+    var topBar = $("top").getBoundingClientRect();
+    MINI.x = vw - MINI.w - 10; MINI.y = topBar.bottom + 8;
+    cx.fillStyle = "rgba(255,253,247,0.9)"; cx.fillRect(MINI.x - 3, MINI.y - 3, MINI.w + 6, MINI.h + 6);
+    cx.imageSmoothingEnabled = false; cx.drawImage(mini, MINI.x, MINI.y, MINI.w, MINI.h);
+    list.forEach(function (g) { cx.fillStyle = g.side === "A" ? "#c0392b" : "#2c6fbb"; cx.globalAlpha = g.hidden ? 0.5 : 1; cx.fillRect(MINI.x + g.x * ms - 1, MINI.y + g.y * ms - 1, ms + 2, ms + 2); });
+    cx.globalAlpha = 1;
+    var rx0 = Math.max(0, cam.x), ry0 = Math.max(0, cam.y), rx1 = Math.min(W, cam.x + vw / z), ry1 = Math.min(H, cam.y + vh / z);
+    cx.strokeStyle = "#2b2a26"; cx.lineWidth = 1.5; cx.strokeRect(MINI.x + rx0 * ms, MINI.y + ry0 * ms, (rx1 - rx0) * ms, (ry1 - ry0) * ms);
+    cx.strokeStyle = "#ddd6c4"; cx.lineWidth = 1; cx.strokeRect(MINI.x - 3, MINI.y - 3, MINI.w + 6, MINI.h + 6);
   }
 
-  cv.addEventListener("click", function (ev) {
-    var rect = cv.getBoundingClientRect();
-    var x = Math.floor((ev.clientX - rect.left) / rect.width * W), y = Math.floor((ev.clientY - rect.top) / rect.height * H);
-    if (!inb(x, y) || S.sim) return;
+  // ----- touch: pan, pinch, tap -----
+  var ptrs = new Map(), pan = null, pinch = null;
+  cv.addEventListener("pointerdown", function (e) {
+    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size === 1) pan = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, t: Date.now() };
+    if (ptrs.size === 2) { var p = Array.from(ptrs.values()); pinch = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), z: cam.z }; if (pan) pan.moved = true; }
+  });
+  cv.addEventListener("pointermove", function (e) {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size >= 2 && pinch) {
+      var p = Array.from(ptrs.values()), d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
+      var target = pinch.z * d / pinch.d; zoomAt(target / cam.z, mx, my); return;
+    }
+    if (pan) {
+      var dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+      if (Math.abs(dx) + Math.abs(dy) > 8) pan.moved = true;
+      if (pan.moved) { cam.x = pan.cx - dx / cam.z; cam.y = pan.cy - dy / cam.z; clampCam(); draw(); }
+    }
+  });
+  function endPtr(e) {
+    var wasTap = pan && !pan.moved && ptrs.size === 1 && Date.now() - pan.t < 600;
+    ptrs.delete(e.pointerId);
+    if (ptrs.size < 2) pinch = null;
+    if (ptrs.size === 1) { var p = Array.from(ptrs.values())[0]; pan = { x: p.x, y: p.y, cx: cam.x, cy: cam.y, moved: true, t: 0 }; }
+    if (ptrs.size === 0) { if (wasTap) tap(e.clientX, e.clientY); pan = null; }
+  }
+  cv.addEventListener("pointerup", endPtr); cv.addEventListener("pointercancel", endPtr);
+  cv.addEventListener("wheel", function (e) { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+  $("zIn").addEventListener("click", function () { zoomAt(1.3, vw / 2, vh / 2); });
+  $("zOut").addEventListener("click", function () { zoomAt(1 / 1.3, vw / 2, vh / 2); });
+
+  function tap(px, py) {
+    if (px >= MINI.x - 3 && px <= MINI.x + MINI.w + 3 && py >= MINI.y - 3 && py <= MINI.y + MINI.h + 3) {
+      centerOn(Math.floor((px - MINI.x) / MINI.s), Math.floor((py - MINI.y) / MINI.s)); draw(); return;
+    }
+    var x = Math.floor(cam.x + px / cam.z), y = Math.floor(cam.y + py / cam.z);
+    if (!inb(x, y)) return;
+    if (S.sim) { var sg = S.sim.groups.filter(function (g) { return g.x === x && g.y === y && g.state !== "dead" && g.state !== "fled" && g.state !== "exited"; })[0];
+      if (sg) hint((sg.side === "A" ? "Red " : "Blue ") + sg.name + ": " + sg.count + "/" + sg.start + " " + UNITS[sg.type].n + ", " + sg.state + ", order " + sg.mode + ", morale " + Math.round(sg.morale) + (sg.hidden ? ", hidden" : ""), [["OK", function () { hint(""); }]]);
+      return; }
     if (S.tapMode && S.sel) {
       var g = S.plans[S.sel.side].groups[S.sel.idx];
-      if (S.tapMode === "place") { if (!inZone(S.sel.side, x, y)) { hint("That tile is outside your deploy zone or is cliff. Tap inside the shaded zone."); return; } g.x = x; g.y = y; }
-      else if (ter(x, y).cost === Infinity) { hint("Cliff tiles cannot be targets. Tap another tile."); return; }
+      if (S.tapMode === "place") { if (!inZone(S.sel.side, x, y)) { hint("That tile is outside the " + (S.sel.side === "A" ? "red" : "blue") + " zone or cannot hold troops. Tap inside the shaded zone.", [["Cancel", cancelTap]]); return; } g.x = x; g.y = y; }
+      else if (ter(x, y).cost === Infinity) { hint("Cliffs and river cannot be targets. Tap another tile.", [["Cancel", cancelTap]]); return; }
       else if (S.tapMode === "wp") g.waypoint = [x, y];
       else if (S.tapMode === "fb") g.fallback = [x, y];
-      S.tapMode = null; hint(""); save(); renderSide(); draw(); return;
+      S.tapMode = null; save(); renderSide(); draw(); showSelHint(); return;
     }
     var found = null;
     ["A", "B"].forEach(function (s) { S.plans[s].groups.forEach(function (g, i) { if (g.x === x && g.y === y) found = { side: s, idx: i }; }); });
-    if (found) { S.sel = found; S.tab = found.side; renderTabs(); renderSide(); draw(); }
-  });
-  function hint(t) { var el = document.getElementById("tapHint"); el.style.display = t ? "block" : "none"; el.textContent = t; }
+    if (found) { S.sel = found; S.tab = found.side; renderTabs(); renderSide(); showSelHint(); }
+    else { S.sel = null; hint(""); }
+    draw();
+  }
+  function cancelTap() { S.tapMode = null; showSelHint(); draw(); }
+  function showSelHint() {
+    if (!S.sel) { hint(""); return; }
+    var g = S.plans[S.sel.side].groups[S.sel.idx]; if (!g) { hint(""); return; }
+    hint((S.sel.side === "A" ? "Red " : "Blue ") + g.name + " (" + g.count + " " + UNITS[g.type].n + ")", [["Move", function () { startTap("place"); }], ["Edit", function () { openMenu(); scrollToSel(); }], ["Done", function () { S.sel = null; hint(""); draw(); }]]);
+  }
+  function hint(t, btns) {
+    var el = $("hint"); el.innerHTML = ""; el.style.display = t ? "flex" : "none"; if (!t) return;
+    var sp = document.createElement("span"); sp.style.flex = "1"; sp.textContent = t; el.appendChild(sp);
+    (btns || []).forEach(function (b) { var bt = document.createElement("button"); bt.className = "small"; bt.textContent = b[0]; bt.onclick = b[1]; el.appendChild(bt); });
+  }
+  function startTap(mode) {
+    if (!S.sel) return;
+    if (S.sim) resetSim();
+    var g = S.plans[S.sel.side].groups[S.sel.idx];
+    S.tapMode = mode; closeMenu();
+    centerOn(mode === "wp" && g.waypoint ? g.waypoint[0] : mode === "fb" && g.fallback ? g.fallback[0] : g.x, mode === "wp" && g.waypoint ? g.waypoint[1] : mode === "fb" && g.fallback ? g.fallback[1] : g.y);
+    hint(mode === "place" ? "Tap a tile in the shaded zone to place " + g.name + "." : "Tap a tile to set the " + (mode === "wp" ? "waypoint" : "fallback point") + " for " + g.name + ".", [["Cancel", cancelTap]]);
+    draw();
+  }
+
+  // ----- menu -----
+  function openMenu() { document.body.classList.add("open"); }
+  function closeMenu() { document.body.classList.remove("open"); }
+  $("menuBtn").addEventListener("click", openMenu);
+  $("closeBtn").addEventListener("click", closeMenu);
+  $("scrim").addEventListener("click", closeMenu);
+  function scrollToSel() { setTimeout(function () { var el = document.querySelector(".grp.sel"); if (el) el.scrollIntoView({ block: "center" }); }, 250); }
 
   // ----- side panel -----
   function opt(list, val, labels) { return list.map(function (v, i) { return '<option value="' + v + '"' + (String(v) === String(val) ? " selected" : "") + ">" + (labels ? labels[i] : v) + "</option>"; }).join(""); }
@@ -639,12 +824,12 @@ if (typeof document !== "undefined") (function () {
         '<div class="row"><label>Model</label><input data-f="model" style="flex:1" value="' + esc(ai.model) + '"></div>' +
         '<div class="row"><label>API key</label><input data-f="key" type="password" style="flex:1" autocomplete="off" value="' + esc(ai.key) + '"></div>' +
         '<div class="muted">The key stays in this browser and goes only to the engine you picked, through this site\'s relay.</div>' +
-        '<div class="row" style="display:block"><label>Your orders to this AI commander</label><textarea data-f="guidance" placeholder="Write your strategy prompt here. This is the part you are competing on.">' + esc(ai.guidance) + "</textarea></div>" +
+        '<div class="row" style="display:block"><label>Your orders to this AI commander</label><textarea data-f="guidance" placeholder="Write your strategy prompt here. This is the part you compete on.">' + esc(ai.guidance) + "</textarea></div>" +
         '<div class="row"><button class="primary" data-a="gen">' + (S.busy[s] ? "Thinking..." : "Generate plan with AI") + "</button></div>" +
         (S.reasoning[s] ? '<div class="reason">' + esc(S.reasoning[s]) + "</div>" : "");
     }
     var cost = planCost(plan), budget = budgetFor(h);
-    html += '<div class="status">Budget used <b>' + cost + "</b> of " + budget + (cost > budget ? ' <span class="redt">over budget, counts will be trimmed at battle start</span>' : "") + "</div>";
+    html += '<div class="status">Budget used <b>' + cost + "</b> of " + budget + (cost > budget ? ' <span class="redt">over budget, counts get trimmed at battle start</span>' : "") + "</div>";
     html += '<div class="row"><button class="small" data-a="add">Add group</button><button class="small" data-a="clear">Clear all</button></div>';
     plan.groups.forEach(function (g, i) {
       var sel = S.sel && S.sel.side === s && S.sel.idx === i;
@@ -653,7 +838,7 @@ if (typeof document !== "undefined") (function () {
         '<select data-g="skill">' + opt(Object.keys(SKILLS), g.skill, Object.keys(SKILLS).map(function (k) { return SKILLS[k].n; })) + "</select>" +
         '<input type="number" data-g="count" min="5" max="400" value="' + g.count + '"><span class="muted">' + groupCost(g) + " pts</span></div>" +
         '<div class="row"><label>Start</label><select data-g="stance">' + opt(STANCES, g.stance) + "</select>" +
-        '<button class="small" data-a="place">Place ' + g.x + "," + g.y + '</button><button class="small" data-a="wp">Waypoint ' + pt(g.waypoint) + '</button><button class="small" data-a="fb">Fallback ' + pt(g.fallback) + '</button><button class="small" data-a="del">Remove</button></div>';
+        '<button class="small" data-a="show">Show</button><button class="small" data-a="place">Place ' + g.x + "," + g.y + '</button><button class="small" data-a="wp">Waypoint ' + pt(g.waypoint) + '</button><button class="small" data-a="fb">Fallback ' + pt(g.fallback) + '</button><button class="small" data-a="del">Remove</button></div>';
       (g.rules || []).forEach(function (r, ri) {
         var c = r.if, a = r.then;
         html += '<div class="rule" data-r="' + ri + '">If <select data-c="type">' + opt(CONDS, c.type, ["enemy within", "strength below %", "signal heard", "turn reached", "friendly group is", "this group spotted"]) + "</select>";
@@ -667,9 +852,9 @@ if (typeof document !== "undefined") (function () {
       if ((g.rules || []).length < 4) html += '<button class="small" data-a="addrule">Add rule</button>';
       html += "</div>";
     });
-    document.getElementById("side").innerHTML = html;
+    $("side").innerHTML = html;
   }
-  var side = document.getElementById("side");
+  var side = $("side");
   side.addEventListener("change", function (ev) {
     var el = ev.target, s = S.tab, plan = S.plans[s];
     if (el.dataset.f) {
@@ -679,7 +864,7 @@ if (typeof document !== "undefined") (function () {
       else if (f === "skillh") S.h[s].skill = Number(el.value);
       else if (f === "provider") { ai.provider = el.value; ai.base = PROVIDERS[el.value].base; ai.model = PROVIDERS[el.value].model; }
       else ai[f] = el.value;
-      save(); renderSide(); draw(); return;
+      save(); renderSide(); showBest(); draw(); return;
     }
     var gi = el.closest(".grp"); if (!gi) return;
     var g = plan.groups[Number(gi.dataset.i)];
@@ -708,23 +893,20 @@ if (typeof document !== "undefined") (function () {
     if (a === "loadBuiltin") S.plans[s] = deep(BUILTIN[s]);
     if (a === "clear") { plan.groups = []; S.sel = null; }
     if (a === "add") {
-      if (plan.groups.length >= 8) { hint("Eight groups is the limit."); return; }
-      var p = s === "A" ? [3, 11] : [30, 11];
+      if (plan.groups.length >= 10) return;
+      var p = s === "A" ? [4, 23] : [55, 23];
       plan.groups.push({ name: "Group " + (plan.groups.length + 1), type: "spear", skill: "trained", count: 50, x: p[0], y: p[1], stance: s === "A" ? "advance" : "hold", waypoint: null, fallback: null, rules: [] });
       S.sel = { side: s, idx: plan.groups.length - 1 };
     }
     if (a === "del") { plan.groups.splice(i, 1); S.sel = null; }
     if (a === "addrule") g.rules.push({ if: { type: "enemyWithin", n: 3 }, then: { type: "attack" } });
     if (a === "delrule") g.rules.splice(Number(b.closest(".rule").dataset.r), 1);
-    if (a === "place" || a === "wp" || a === "fb") {
-      if (S.sim) resetSim();
-      S.tapMode = a; hint(a === "place" ? "Tap a tile in your shaded zone to place " + g.name + "." : "Tap a tile on the map to set the " + (a === "wp" ? "waypoint" : "fallback point") + " for " + g.name + ".");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    if (a === "show") { closeMenu(); if (S.sim) resetSim(); centerOn(g.x, g.y); showSelHint(); draw(); return; }
+    if (a === "place" || a === "wp" || a === "fb") { startTap(a); return; }
     if (a === "gen") { generate(s); return; }
     save(); renderSide(); draw();
   });
-  document.querySelectorAll(".tab").forEach(function (b) { b.addEventListener("click", function () { S.tab = b.dataset.tab; S.sel = null; renderTabs(); renderSide(); draw(); }); });
+  document.querySelectorAll(".tab").forEach(function (b) { b.addEventListener("click", function () { S.tab = b.dataset.tab; S.sel = null; hint(""); renderTabs(); renderSide(); draw(); }); });
 
   // ----- AI -----
   async function callEngine(ai, prompt) {
@@ -750,67 +932,76 @@ if (typeof document !== "undefined") (function () {
       var text = await callEngine(ai, buildPrompt(s, S.h[s], ai.guidance));
       var raw = parseJSONLoose(text);
       S.plans[s] = sanitizePlan(raw, s, S.h[s]);
-      S.reasoning[s] = (ai.model + " says: ") + (raw.reasoning || "(no reasoning given)");
+      S.reasoning[s] = ai.model + " says: " + (raw.reasoning || "(no reasoning given)");
       save();
     } catch (e) { S.reasoning[s] = "Engine error: " + e.message; }
     S.busy[s] = false; if (S.tab === s) renderSide(); draw();
   }
 
-  // ----- battle controls -----
+  // ----- battle -----
   function readyPlans() { return { A: sanitizePlan(S.plans.A, "A", S.h.A), B: sanitizePlan(S.plans.B, "B", S.h.B) }; }
-  function seed() { return clampInt(document.getElementById("seed").value, 1, 999999, 1); }
+  function seed() { return clampInt($("seed").value, 1, 999999, 1); }
   function startSim() { var p = readyPlans(); S.sim = makeSim(p.A, p.B, { seed: seed(), hA: S.h.A, hB: S.h.B }); S.sel = null; S.tapMode = null; hint(""); }
-  function resetSim() { stop(); S.sim = null; status("Set up both sides, then run the battle."); renderLog(); draw(); }
+  function resetSim() { stop(); S.sim = null; status("Drag to look around, pinch to zoom. Open the menu to set up armies."); renderLog(); draw(); }
   function stop() { if (S.timer) clearInterval(S.timer); S.timer = null; }
   function step() {
     if (!S.sim) startSim();
     tick(S.sim); renderLog(); draw(); showStatus();
     if (S.sim.winner) { stop(); record(); }
   }
+  function alive(side) { return S.sim.groups.filter(function (g) { return g.side === side && g.state !== "dead" && g.state !== "fled"; }).reduce(function (a, g) { return a + g.count; }, 0); }
   function showStatus() {
     var sm = S.sim; if (!sm) return;
-    var ra = sm.groups.filter(function (g) { return g.side === "A" && g.state !== "dead" && g.state !== "fled"; }).reduce(function (a, g) { return a + g.count; }, 0);
-    var rb = sm.groups.filter(function (g) { return g.side === "B" && g.state !== "dead" && g.state !== "fled"; }).reduce(function (a, g) { return a + g.count; }, 0);
-    var t = "Turn " + sm.turn + ". <span class=redt>Red " + ra + "/" + sm.startA + "</span>, through " + sm.exited + "/" + sm.goal + ". <span class=bluet>Blue " + rb + "/" + sm.startB + "</span>.";
-    if (sm.winner) t = "<b>" + (sm.winner === "A" ? '<span class="redt">Red wins</span>' : '<span class="bluet">Blue wins</span>') + "</b>: " + sm.why + " on turn " + sm.turn + ". " + "Winner spent " + (sm.winner === "A" ? sm.costA : sm.costB) + " points.";
+    var t = "Turn " + sm.turn + ". <span class=redt>Red " + alive("A") + "/" + sm.startA + "</span>, through " + sm.exited + "/" + sm.goal + ". <span class=bluet>Blue " + alive("B") + "/" + sm.startB + "</span>.";
+    if (sm.winner) t = (sm.winner === "A" ? '<span class="redt">Red wins</span>' : '<span class="bluet">Blue wins</span>') + ": " + sm.why + " on turn " + sm.turn + ". Winner spent " + (sm.winner === "A" ? sm.costA : sm.costB) + " points.";
     status(t);
   }
-  function status(t) { document.getElementById("status").innerHTML = t; }
-  function renderLog() { var el = document.getElementById("log"); el.textContent = S.sim ? S.sim.log.slice(-400).join("\n") : ""; el.scrollTop = el.scrollHeight; }
+  function status(t) { $("status").innerHTML = t; $("dstatus").innerHTML = t; }
+  function renderLog() { var el = $("log"); el.textContent = S.sim ? S.sim.log.slice(-500).join("\n") : ""; el.scrollTop = el.scrollHeight; }
+  function hkey() { return S.h.A.troops + "," + S.h.A.skill + "|" + S.h.B.troops + "," + S.h.B.skill; }
   function record() {
-    var sm = S.sim, best = store("best") || {};
-    var key = sm.winner + "|" + S.h.A.troops + "," + S.h.A.skill + "|" + S.h.B.troops + "," + S.h.B.skill;
-    var cost = sm.winner === "A" ? sm.costA : sm.costB;
+    var sm = S.sim, best = store("best") || {}, key = sm.winner + "|" + hkey(), cost = sm.winner === "A" ? sm.costA : sm.costB;
     if (!best[key] || cost < best[key]) { best[key] = cost; store("best", best); }
     showBest();
   }
   function showBest() {
-    var best = store("best") || {}, kb = "B|" + S.h.A.troops + "," + S.h.A.skill + "|" + S.h.B.troops + "," + S.h.B.skill, ka = "A" + kb.slice(1);
-    document.getElementById("best").textContent = "Smallest winning army at these handicaps: Blue " + (best[kb] ? best[kb] + " pts" : "none yet") + ", Red " + (best[ka] ? best[ka] + " pts" : "none yet") + ".";
+    var best = store("best") || {}, b = best["B|" + hkey()], a = best["A|" + hkey()];
+    $("best").textContent = "Smallest winning army at these handicaps: Blue " + (b ? b + " pts" : "none yet") + ", Red " + (a ? a + " pts" : "none yet") + ".";
   }
-  document.getElementById("bRun").addEventListener("click", function () {
+  $("bRun").addEventListener("click", function () {
+    if (S.batching) return;
+    closeMenu();
     if (S.sim && S.sim.winner) startSim();
     if (!S.sim) startSim();
-    stop(); S.timer = setInterval(step, Number(document.getElementById("speed").value));
+    stop(); S.timer = setInterval(step, Number($("speed").value));
   });
-  document.getElementById("bPause").addEventListener("click", stop);
-  document.getElementById("bStep").addEventListener("click", function () { stop(); if (S.sim && S.sim.winner) return; step(); });
-  document.getElementById("bReset").addEventListener("click", function () { resetSim(); renderSide(); });
-  document.getElementById("bBatch").addEventListener("click", function () {
-    stop(); var p = readyPlans(), a = 0, b = 0, ex = 0, turns = 0, N = 100, s0 = seed();
-    for (var i = 0; i < N; i++) { var sm = runFull(p.A, p.B, { seed: s0 + i, hA: S.h.A, hB: S.h.B }); if (sm.winner === "A") a++; else b++; ex += Math.min(1, sm.exited / sm.goal); turns += sm.turn; }
-    S.sim = null; renderLog(); draw();
-    status("100 seeds from " + s0 + ": <span class=redt>Red wins " + a + "%</span>, <span class=bluet>Blue wins " + b + "%</span>. Red reached " + Math.round(ex / N * 100) + "% of its goal on average. Average battle " + Math.round(turns / N) + " turns. Red " + planCost(p.A) + " pts, Blue " + planCost(p.B) + " pts.");
+  $("speed").addEventListener("change", function () { if (S.timer) { stop(); S.timer = setInterval(step, Number($("speed").value)); } });
+  $("bPause").addEventListener("click", stop);
+  $("bStep").addEventListener("click", function () { stop(); if (S.sim && S.sim.winner) return; step(); });
+  $("bReset").addEventListener("click", function () { resetSim(); renderSide(); });
+  $("bBatch").addEventListener("click", function () {
+    if (S.batching) return;
+    stop(); S.sim = null; renderLog(); draw();
+    var p = readyPlans(), a = 0, ex = 0, turns = 0, N = 100, i = 0, s0 = seed();
+    S.batching = true;
+    (function chunk() {
+      var t0 = Date.now();
+      while (i < N && Date.now() - t0 < 60) { var sm = runFull(p.A, p.B, { seed: s0 + i, hA: S.h.A, hB: S.h.B }); if (sm.winner === "A") a++; ex += Math.min(1, sm.exited / sm.goal); turns += sm.turn; i++; }
+      if (i < N) { status("Running seeds... " + i + "/" + N); setTimeout(chunk, 0); return; }
+      S.batching = false;
+      status("100 seeds from " + s0 + ": <span class=redt>Red wins " + a + "%</span>, <span class=bluet>Blue wins " + (N - a) + "%</span>. Red reached " + Math.round(ex / N * 100) + "% of its goal on average over " + Math.round(turns / N) + " turns. Red " + planCost(p.A) + " pts, Blue " + planCost(p.B) + " pts.");
+    })();
   });
   document.querySelectorAll("[data-io]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var k = b.dataset.io, s = k.slice(2), box = document.getElementById("planBox");
+      var k = b.dataset.io, s = k.slice(2), box = $("planBox");
       if (k.indexOf("ex") === 0) box.value = JSON.stringify(S.plans[s], null, 1);
       else { try { S.plans[s] = sanitizePlan(JSON.parse(box.value), s, S.h[s]); S.ctrl[s] = "human"; save(); S.tab = s; renderTabs(); renderSide(); draw(); } catch (e) { box.value = "Could not read that JSON: " + e.message; } }
     });
   });
 
-  renderTabs(); renderSide(); resize(); showBest();
+  renderTabs(); renderSide(); showBest();
+  resize(); centerOn(40, 23); draw();
 })();
 </script>
 </body>
